@@ -428,11 +428,7 @@
             showMD5FloatingResult(main, main._results);
 
             // 4. Đồng bộ số dư tài khoản ở góc dưới màn hình đúng khoảnh khắc mở bát
-            if (S.pendingUserRed !== null && S.pendingUserRed !== undefined) {
-                var newRed = S.pendingUserRed;
-                S.pendingUserRed = null;
-                syncUserBalances({red: newRed});
-            }
+            flushPendingBalance();
         } catch (e) {
             warn(e);
         }
@@ -446,12 +442,12 @@
         row.active = !boardOpen;
         if (boardOpen) return;
         var tr = setting().time_remain;
-        var showResult = tr > 46 && S.md5Revealed && !!S.lastHash;
+        var showResult = tr > 45 && S.md5Revealed && !!S.lastHash;
         var key = row.getChildByName('chuoimd5');
         var res = row.getChildByName('chuoiketqua');
         var cp  = row.getChildByName('COPY');
         if (cp) cp.active = false;
-        var activeMd5Text = (tr > 46 && !S.md5Revealed) ? (S.currentRoundMd5 || S.md5tx) : (S.currentRoundMd5 || S.md5tx);
+        var activeMd5Text = (tr > 45 && !S.md5Revealed) ? (S.currentRoundMd5 || S.md5tx) : (S.currentRoundMd5 || S.md5tx);
         if (key) { key.active = !showResult; setChildLabel(key, activeMd5Text); }
         if (res) { res.active = showResult; setChildLabel(res, S.lastHash); }
     }
@@ -747,13 +743,12 @@
                 if (this.xnEffect) this.xnEffect.node.active = false;
             };
             md5Main.DiaNan = function () {
-                if (st.time_remain > 46 && this._diceDone === false) return;
+                if (st.time_remain > 45 && this._diceDone === false) return;
                 revealMD5Result(this);
             };
             if (void 0 !== st.position) this.node.position = st.position;
             if (st.getLogs) {
                 if (void 0 !== st.time_remain) {
-                    st.time_remain++;
                     this.nextRealTime();
                 }
                 this.reLoadGame();
@@ -787,7 +782,7 @@
                 this.TX_Board.node.active = false;
                 refreshMd5Row();
                 var tr = setting().time_remain;
-                if (tr <= 6 || tr > 46) {
+                if (tr <= 5 || tr > 45) {
                     showTableNotice(this, 'Hết thời gian đặt cược !');
                     return;
                 }
@@ -878,13 +873,11 @@
                 this.RedT.TX_LichSu.onData(t.get_log);
             }
             if (void 0 !== t.finish3) {
-                st.time_remain = 48;
+                st.time_remain = 47;
                 this.playTime();
             }
             if (void 0 !== t.time_remain) {
-                st.time_remain = t.time_remain;
-                this.playTime();
-                this.nextRealTime();
+                syncTableClock(this, st, t.time_remain);
             }
             if (void 0 !== t.logs) {
                 var incomingLogs = Array.isArray(t.logs) ? t.logs.slice() : [];
@@ -894,7 +887,7 @@
                 st.logs = incomingLogs;
                 this.dataLogs();
                 this.setPhien();
-                if (st.time_remain > 46 && this._diceDone !== false) {
+                if (st.time_remain > 45 && this._diceDone !== false) {
                     this.setDice(true);
                     this.nodeTimeWait.active = true;
                     this.timeCuoc.node.active = false;
@@ -902,7 +895,7 @@
                 st.getLogs = true;
             }
             if (void 0 !== t.sync_md5 && t.sync_md5) {
-                if (S.md5Revealed || (st.time_remain !== undefined && st.time_remain <= 46) || !S.md5tx) {
+                if (S.md5Revealed || (st.time_remain !== undefined && st.time_remain <= 45) || !S.md5tx) {
                     S.md5tx = t.sync_md5;
                     S.currentRoundMd5 = t.sync_md5;
                 } else {
@@ -910,24 +903,19 @@
                 }
             }
             if (void 0 !== t.sync_hash && t.sync_hash !== undefined) {
-                if (S.md5Revealed || (st.time_remain !== undefined && st.time_remain <= 46) || !S.lastHash) {
+                if (S.md5Revealed || (st.time_remain !== undefined && st.time_remain <= 45) || !S.lastHash) {
                     S.lastHash = t.sync_hash;
                 } else {
                     S.pendingLastHash = t.sync_hash;
                 }
             }
             if (void 0 !== t.sync_time) {
-                var curTr = st.time_remain;
-                if (this._diceDone !== false && (!this.timeInterval || curTr === undefined || curTr <= 0 || Math.abs(curTr - t.sync_time) >= 2)) {
-                    st.time_remain = t.sync_time;
-                    this.playTime();
-                    this.nextRealTime();
-                }
+                syncTableClock(this, st, t.sync_time);
             }
             if (void 0 !== t.sync_phien) {
                 var latestLogPhien = (st.logs && st.logs[0] && st.logs[0].phien) ? Number(st.logs[0].phien) : 0;
                 var checkTr = (void 0 !== t.sync_time) ? t.sync_time : st.time_remain;
-                var needResync = !st.getLogs || !latestLogPhien || (checkTr <= 46 && (latestLogPhien + 1) !== Number(t.sync_phien));
+                var needResync = !st.getLogs || !latestLogPhien || (checkTr <= 45 && (latestLogPhien + 1) !== Number(t.sync_phien));
                 if (needResync) {
                     var nowMs = Date.now();
                     if (!this._lastAutoSyncLogs || (nowMs - this._lastAutoSyncLogs > 2000)) {
@@ -975,7 +963,7 @@
                     }.bind(this), 2500);
                     if (this.isNan) {
                         setTimeout(function () {
-                            if (st.time_remain > 46) {
+                            if (st.time_remain > 45) {
                                 this.diaNan.active = true;
                                 this.diaNan.position = cc.v2(0, -8);
                                 this.nodeKetQua.active = false;
@@ -990,7 +978,7 @@
                     var finishRoll = function () {
                         if (this._diceDone) return;
                         this._diceDone = true;
-                        if (st.time_remain > 46) {
+                        if (st.time_remain > 45) {
                             this.labelKetQua.string = this.diemSo;
                             this.nodeTimeWait.active = true;
                             this.onDiceAnimationFinish();
@@ -1011,11 +999,12 @@
             this.audioWin.stop();
             this._results = {}; this._stopBetAnnounced = false;
             this.timeInterval = setInterval(function () {
-                if (st.time_remain > 46) {
+                st.time_remain = nextTableSecond(this, st.time_remain);
+                if (st.time_remain > 45) {
                     if (null !== this.bg_Dice._animator && this.bg_Dice._animator.isPlaying) this.bg_Dice.stop();
                     this.bg_efDice.active = false;
                     if (this.xnEffect) this.xnEffect.node.active = false;
-                    var t = Helper.numberPad(st.time_remain - 46, 2);
+                    var t = Helper.numberPad(st.time_remain - 45, 2);
                     this.timeWait.string = +t;
                     if (st.time_remain < 48) this.efStop();
                     if (st.time_remain < 47) {
@@ -1052,11 +1041,7 @@
                         S.currentRoundMd5 = S.pendingNextMd5;
                         S.pendingNextMd5 = '';
                     }
-                    if (S.pendingUserRed !== null && S.pendingUserRed !== undefined) {
-                        var targetR = S.pendingUserRed;
-                        S.pendingUserRed = null;
-                        syncUserBalances({red: targetR});
-                    }
+                    flushPendingBalance();
                     if (this.xnAnimation[0] && this.xnAnimation[0].node.active) {
                         this.setDice(false, false);
                         this.reset();
@@ -1064,38 +1049,40 @@
                     this.efStop();
                     this.nodeTimeWait.active = this.nodeKetQua.active = this.diaNan.active = false;
                     this.timeCuoc.node.active = this.spriteNan.node.active = true;
+                    if (st.time_remain <= 0) this.timeCuoc.string = 0;
                     if (st.time_remain > 0) {
-                        var tc = Helper.numberPad(st.time_remain - 1, 2);
+                        var tc = Helper.numberPad(st.time_remain, 2);
                         this.timeCuoc.string = +tc;
-                        this.timeCuoc.node.color = st.time_remain <= 6 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
-                        if (st.time_remain === 6 && !this._stopBetAnnounced) {
+                        this.timeCuoc.node.color = st.time_remain <= 5 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
+                        if (st.time_remain === 5 && !this._stopBetAnnounced) {
                             this._stopBetAnnounced = true;
                             showTableNotice(this, 'Ngừng đặt cược !');
                         }
                     } else {
                         clearInterval(this.timeInterval);
+                        this.timeInterval = null;
                     }
                 }
-                st.time_remain--;
                 refreshMd5Row();
             }.bind(this), 1000);
         };
         md5Main.nextRealTime = function () {
-            if (st.time_remain > 46) {
+            if (st.time_remain > 45) {
                 if (this._diceDone !== false) {
                     this.setDice(true);
                 }
                 this.nodeTimeWait.active = true;
                 this.timeCuoc.node.active = false;
-                var t = Helper.numberPad(st.time_remain - 46, 2);
+                var t = Helper.numberPad(st.time_remain - 45, 2);
                 this.timeWait.string = +t;
             } else {
                 this.nodeTimeWait.active = false;
                 this.timeCuoc.node.active = true;
+                if (st.time_remain <= 0) this.timeCuoc.string = 0;
                 if (st.time_remain > 0) {
-                    var tc = Helper.numberPad(st.time_remain - 1, 2);
+                    var tc = Helper.numberPad(st.time_remain, 2);
                     this.timeCuoc.string = +tc;
-                    this.timeCuoc.node.color = st.time_remain <= 6 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
+                    this.timeCuoc.node.color = st.time_remain <= 5 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
                 }
             }
         };
@@ -1597,6 +1584,37 @@
         if (n === undefined || n === null) return '0';
         var num = Math.floor(Number(n) || 0);
         return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function waitingForBalanceReveal() {
+        var normal = cc.RedT.MiniPanel && cc.RedT.MiniPanel.TaiXiu;
+        return (S.md5WaitingReveal && S.tx && S.tx.node && S.tx.node.active) ||
+            (S.normalWaitingReveal && normal && normal.node && normal.node.active);
+    }
+
+    function flushPendingBalance() {
+        var pending = S.pendingUserRed;
+        if (!pending || waitingForBalanceReveal()) return;
+        S.pendingUserRed = null;
+        if (pending.user === cc.RedT.user && pending.uid === cc.RedT.user.UID) syncUserBalances({red: pending.red});
+    }
+
+    function syncTableClock(main, state, seconds) {
+        if (main._diceDone === false || !Number.isInteger(seconds) || seconds < 0) return;
+        if (main._serverSecond !== seconds) {
+            main._serverSecond = seconds;
+            main._serverTick = Date.now();
+        }
+        if (main.timeInterval && state.time_remain === seconds) return;
+        state.time_remain = seconds;
+        if (!main.timeInterval) main.playTime();
+        main.nextRealTime();
+    }
+
+    function nextTableSecond(main, seconds) {
+        // A socket tick can arrive just before the local interval.
+        if (main._serverSecond === seconds && Date.now() - main._serverTick < 900) return seconds;
+        return Math.max(0, seconds - 1);
     }
 
     function syncUserBalances(u) {
@@ -2854,7 +2872,7 @@
             // 1. Hook DiaNan cho bàn xanh
             var origNormalDiaNan = txMain.DiaNan.bind(txMain);
             txMain.DiaNan = function () {
-                if (cc.RedT.setting.taixiu.time_remain > 46 && this._diceDone === false) return;
+                if (cc.RedT.setting.taixiu.time_remain > 45 && this._diceDone === false) return;
                 if (this._txRevealed) return;
                 this._txRevealed = true;
                 S.normalWaitingReveal = false;
@@ -2879,11 +2897,7 @@
                 if (this._results && this._results.win !== undefined) {
                     this.status();
                 }
-                if (S.pendingUserRed !== null && S.pendingUserRed !== undefined) {
-                    var r = S.pendingUserRed;
-                    S.pendingUserRed = null;
-                    syncUserBalances({red: r});
-                }
+                flushPendingBalance();
             };
 
             // 2. Hook playTime cho bàn xanh: 45s cược, 15s mở bát, dừng cược ở 5s
@@ -2892,11 +2906,11 @@
                 if (this.audioWin) this.audioWin.stop();
                 this._results = {};
                 this.timeInterval = setInterval(function () {
-                    var tr = cc.RedT.setting.taixiu.time_remain;
-                    if (tr > 46) {
+                    var tr = cc.RedT.setting.taixiu.time_remain = nextTableSecond(this, cc.RedT.setting.taixiu.time_remain);
+                    if (tr > 45) {
                         if (null !== this.bg_Dice._animator && this.bg_Dice._animator.isPlaying) this.bg_Dice.stop();
                         this.bg_efDice.active = false;
-                        var t = Helper.numberPad(tr - 46, 2);
+                        var t = Helper.numberPad(tr - 45, 2);
                         this.timeWait.string = +t;
                         if (tr < 48) this.efStop();
                         if (tr < 47) {
@@ -2928,11 +2942,7 @@
                             this.DiaNan();
                         }
                         S.normalWaitingReveal = false;
-                        if (S.pendingUserRed !== null && S.pendingUserRed !== undefined) {
-                            var targetR = S.pendingUserRed;
-                            S.pendingUserRed = null;
-                            syncUserBalances({red: targetR});
-                        }
+                        flushPendingBalance();
                         if (this.xnAnimation[0] && this.xnAnimation[0].node.active) {
                             this.setDice(false, false);
                             this.reset();
@@ -2940,36 +2950,38 @@
                         this.efStop();
                         this.nodeTimeWait.active = this.nodeKetQua.active = this.diaNan.active = false;
                         this.timeCuoc.node.active = this.spriteNan.node.active = true;
+                        if (tr <= 0) this.timeCuoc.string = 0;
                         if (tr > 0) {
-                            var tc = Helper.numberPad(tr - 1, 2);
+                            var tc = Helper.numberPad(tr, 2);
                             this.timeCuoc.string = +tc;
-                            this.timeCuoc.node.color = tr <= 6 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
+                            this.timeCuoc.node.color = tr <= 5 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
                         } else {
                             clearInterval(this.timeInterval);
+                            this.timeInterval = null;
                         }
                     }
-                    cc.RedT.setting.taixiu.time_remain--;
                 }.bind(this), 1000);
             };
 
             // 3. Hook nextRealTime cho bàn xanh
             txMain.nextRealTime = function () {
                 var tr = cc.RedT.setting.taixiu.time_remain;
-                if (tr > 46) {
+                if (tr > 45) {
                     if (this._diceDone !== false) {
                         this.setDice(true);
                     }
                     this.nodeTimeWait.active = true;
                     this.timeCuoc.node.active = false;
-                    var t = Helper.numberPad(tr - 46, 2);
+                    var t = Helper.numberPad(tr - 45, 2);
                     this.timeWait.string = +t;
                 } else {
                     this.nodeTimeWait.active = false;
                     this.timeCuoc.node.active = true;
+                    if (tr <= 0) this.timeCuoc.string = 0;
                     if (tr > 0) {
-                        var tc = Helper.numberPad(tr - 1, 2);
+                        var tc = Helper.numberPad(tr, 2);
                         this.timeCuoc.string = +tc;
-                        this.timeCuoc.node.color = tr <= 6 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
+                        this.timeCuoc.node.color = tr <= 5 ? cc.color(255, 69, 69, 255) : cc.Color.WHITE;
                     }
                 }
             };
@@ -2981,7 +2993,7 @@
                 this.input.string = this.RedT.board ? '' : '0';
                 this.TX_Board.node.active = false;
                 var tr = cc.RedT.setting.taixiu.time_remain;
-                if (tr <= 6 || tr > 46) {
+                if (tr <= 5 || tr > 45) {
                     showTableNotice(this, 'Hết thời gian đặt cược !');
                     return;
                 }
@@ -3004,20 +3016,19 @@
                     }
                     delete copyT.err;
                 }
+                if (void 0 !== copyT.time_remain) {
+                    syncTableClock(this, cc.RedT.setting.taixiu, copyT.time_remain);
+                    delete copyT.time_remain;
+                }
                 if (copyT.finish3) {
-                    cc.RedT.setting.taixiu.time_remain = 48;
+                    cc.RedT.setting.taixiu.time_remain = 47;
                     this.playTime();
                     delete copyT.finish3;
                 }
                 if (void 0 !== copyT.sync_time) {
                     var syncTr = copyT.sync_time;
                     delete copyT.sync_time;
-                    var curTxTr = cc.RedT.setting.taixiu.time_remain;
-                    if (this._diceDone !== false && (!this.timeInterval || curTxTr === undefined || curTxTr <= 0 || Math.abs(curTxTr - syncTr) >= 2)) {
-                        cc.RedT.setting.taixiu.time_remain = syncTr;
-                        this.playTime();
-                        this.nextRealTime();
-                    }
+                    syncTableClock(this, cc.RedT.setting.taixiu, syncTr);
                 }
                 if (void 0 !== copyT.sync_phien) {
                     var syncPh = copyT.sync_phien;
@@ -3025,7 +3036,7 @@
                     var txLogs = cc.RedT.setting.taixiu.logs;
                     var latestTxPhien = (txLogs && txLogs[0] && txLogs[0].phien) ? Number(txLogs[0].phien) : 0;
                     var checkTxTr = cc.RedT.setting.taixiu.time_remain;
-                    var needTxResync = !cc.RedT.setting.taixiu.getLogs || !latestTxPhien || (checkTxTr <= 46 && (latestTxPhien + 1) !== Number(syncPh));
+                    var needTxResync = !cc.RedT.setting.taixiu.getLogs || !latestTxPhien || (checkTxTr <= 45 && (latestTxPhien + 1) !== Number(syncPh));
                     if (needTxResync && normalActive) {
                         var nowTxMs = Date.now();
                         if (!this._lastAutoSyncLogs || (nowTxMs - this._lastAutoSyncLogs > 2000)) {
@@ -3073,7 +3084,7 @@
                         }.bind(this), 2500);
                         if (this.isNan) {
                             setTimeout(function () {
-                                if (cc.RedT.setting.taixiu.time_remain > 46) {
+                                if (cc.RedT.setting.taixiu.time_remain > 45) {
                                     this.diaNan.active = true;
                                     this.diaNan.position = cc.v2(0, -8);
                                     this.nodeKetQua.active = false;
@@ -3088,7 +3099,7 @@
                         var finishNormalRoll = function () {
                             if (this._diceDone) return;
                             this._diceDone = true;
-                            if (cc.RedT.setting.taixiu.time_remain > 46) {
+                            if (cc.RedT.setting.taixiu.time_remain > 45) {
                                 this.labelKetQua.string = this.diemSo;
                                 this.nodeTimeWait.active = true;
                                 this.onDiceAnimationFinish();
@@ -3361,39 +3372,22 @@
         onSocket: function (e) {
             try {
                 if (!e) return;
-                if (e.taixiumd5) {
-                    if (e.taixiumd5.finish || e.taixiumd5.status) {
-                        S.md5WaitingReveal = true;
-                        S.md5Revealed = false;
-                    }
+                if (e.taixiumd5 && e.taixiumd5.finish) {
+                    S.md5WaitingReveal = true;
+                    S.md5Revealed = false;
                 }
-                if (e.taixiu) {
-                    if (e.taixiu.finish || e.taixiu.status) {
-                        S.normalWaitingReveal = true;
-                    }
-                }
+                if (e.taixiu && e.taixiu.finish) S.normalWaitingReveal = true;
                 if (e.user) {
-                    var trMd5 = setting().time_remain;
-                    var trTx = (cc.RedT && cc.RedT.setting && cc.RedT.setting.taixiu && cc.RedT.setting.taixiu.time_remain) || 0;
-                    var md5Active = !!(S.tx && S.tx.node && S.tx.node.active);
-                    var normalTxActive = !!(cc.RedT && cc.RedT.MiniPanel && cc.RedT.MiniPanel.TaiXiu && cc.RedT.MiniPanel.TaiXiu.node && cc.RedT.MiniPanel.TaiXiu.node.active);
-
-                    var isSettlementWaiting = !!(e._txSettle || e._txSource) ||
-                        S.md5WaitingReveal ||
-                        S.normalWaitingReveal ||
-                        (md5Active && !S.md5Revealed && trMd5 > 46) ||
-                        (normalTxActive && trTx > 46);
-
-                    if (isSettlementWaiting && e.user.red !== undefined) {
-                        S.pendingUserRed = e.user.red;
-                        delete e.user.red;
-                        if (Object.keys(e.user).length === 0) {
-                            delete e.user;
+                    if (e.user.red !== undefined) {
+                        // Every snapshot replaces the previous one, including a zero balance.
+                        S.pendingUserRed = null;
+                        if (cc.RedT.user && waitingForBalanceReveal()) {
+                            S.pendingUserRed = {user: cc.RedT.user, uid: cc.RedT.user.UID, red: e.user.red};
+                            delete e.user.red;
+                            if (!Object.keys(e.user).length) delete e.user;
                         }
-                    } else {
-                        syncUserBalances(e.user);
-                        setTimeout(function () { syncUserBalances(e.user); }, 50);
                     }
+                    if (e.user) syncUserBalances(e.user);
                 }
                 if (e && e.hutxmain && e.hutxmain.monney !== undefined) {
                     updateSanHuHeaderAndDialog(e.hutxmain.monney);
@@ -3422,13 +3416,13 @@
                 if (d.md5) {
                     if (d.md5.hash !== undefined) {
                         S.pendingLastHash = d.md5.hash;
-                        if (S.md5Revealed || setting().time_remain <= 46) {
+                        if (S.md5Revealed || setting().time_remain <= 45) {
                             S.lastHash = d.md5.hash;
                         }
                     }
                     if (d.md5.tx !== undefined) {
                         S.pendingNextMd5 = d.md5.tx;
-                        if (S.md5Revealed || setting().time_remain <= 46) {
+                        if (S.md5Revealed || setting().time_remain <= 45) {
                             S.md5tx = d.md5.tx;
                             S.currentRoundMd5 = d.md5.tx;
                         }
@@ -3480,6 +3474,7 @@
     }
 
     setInterval(function () {
+        flushPendingBalance();
         hideMaintenanceLobbyGames();
         setupLobbyMenuAndAudio();
         wireNormalTaiXiuJackpotHeader();
