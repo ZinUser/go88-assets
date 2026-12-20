@@ -3444,10 +3444,16 @@
         },
     };
 
+    var syncTimer;
+    function queueSync() {
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(resyncActiveTables, 150);
+    }
     function resyncActiveTables() {
         try {
             if (!cc.RedT || typeof cc.RedT.send !== 'function') return;
-            if (cc.RedT._socket && cc.RedT._socket.readyState !== 1) {
+            if (cc.RedT._socket && cc.RedT._socket.readyState === 0) return;
+            if (!cc.RedT._socket || cc.RedT._socket.readyState !== 1) {
                 if (typeof cc.RedT.reconnect === 'function') cc.RedT.reconnect();
                 return;
             }
@@ -3463,17 +3469,18 @@
     if (typeof document !== 'undefined' && document.addEventListener) {
         document.addEventListener('visibilitychange', function () {
             if (!document.hidden) {
-                setTimeout(resyncActiveTables, 150);
+                queueSync();
             }
         });
     }
     if (typeof window !== 'undefined' && window.addEventListener) {
-        window.addEventListener('focus', function () {
-            setTimeout(resyncActiveTables, 150);
-        });
+        window.addEventListener('focus', queueSync);
+        window.addEventListener('online', queueSync);
+        window.addEventListener('pageshow', queueSync);
     }
 
     setInterval(function () {
+        if (typeof document !== "undefined" && document.hidden) return;
         flushPendingBalance();
         hideMaintenanceLobbyGames();
         setupLobbyMenuAndAudio();
